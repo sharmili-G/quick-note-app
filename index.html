@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Note Application</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 40px; }
+        .container { display: flex; gap: 30px; max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .section { flex: 1; display: flex; flex-direction: column; }
+        h3 { border-bottom: 2px solid #f0f2f5; padding-bottom: 10px; margin-top: 0; color: #333; }
+        textarea { width: 100%; height: 150px; padding: 12px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; resize: none; font-size: 15px; }
+        button { background-color: #1a73e8; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: bold; margin-top: 15px; }
+        button:hover { background-color: #1557b0; }
+        .notes-list { max-height: 350px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .note-card { background: #f8f9fa; padding: 15px; border-radius: 12px; border: 1px solid #e9ecef; display: flex; justify-content: space-between; align-items: center; position: relative; }
+        .note-text { font-size: 14px; color: #495057; word-break: break-word; width: 80%; }
+        .action-btns { display: flex; gap: 15px; }
+        .action-btns i { cursor: pointer; font-size: 16px; transition: color 0.2s; }
+        .fa-pen-to-square { color: #1a73e8; }
+        .fa-pen-to-square:hover { color: #1557b0; }
+        .fa-trash { color: #dc3545; }
+        .fa-trash:hover { color: #bd2130; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="section">
+        <h3 id="form-title">New Note</h3>
+        <textarea id="noteInput" placeholder="Type your note here..."></textarea>
+        <button id="saveBtn" onclick="saveNote()">📁 Save Note</button>
+    </div>
+
+    <div class="section">
+        <h3>Your Saved Notes</h3>
+        <div id="notesContainer" class="notes-list">
+            </div>
+    </div>
+</div>
+
+<script>
+    let currentEditId = null;
+
+    // Load Notes automatically on page open
+    window.onload = loadNotes;
+
+    async function loadNotes() {
+        const response = await fetch('/api/notes');
+        const notes = await response.json();
+        const container = document.getElementById('notesContainer');
+        container.innerHTML = '';
+
+        notes.forEach(note => {
+            container.innerHTML += `
+                <div class="note-card">
+                    <div class="note-text">${note.content}</div>
+                    <div class="action-btns">
+                        <i class="fa-solid fa-pen-to-square" onclick="editNote(${note.id}, '${note.content.replace(/'/g, "\\'")}')" title="Edit Note"></i>
+                        <i class="fa-solid fa-trash" onclick="deleteNote(${note.id})" title="Delete Note"></i>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    async function saveNote() {
+        const noteInput = document.getElementById('noteInput');
+        const content = noteInput.value.trim();
+        if (!content) return alert("Note empty-ah iruku boss!");
+
+        if (currentEditId) {
+            // Update mode
+            await fetch(`/api/notes/${currentEditId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: content })
+            });
+            currentEditId = null;
+            document.getElementById('saveBtn').innerText = "📁 Save Note";
+            document.getElementById('form-title').innerText = "New Note";
+        } else {
+            // New Note mode
+            await fetch('/api/notes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: content })
+            });
+        }
+
+        noteInput.value = '';
+        loadNotes();
+    }
+
+    async function deleteNote(id) {
+        if (confirm("DO YOU WANT TO DELETE THIS NOTE?")) {
+            await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+            loadNotes();
+        }
+    }
+
+    function editNote(id, text) {
+        currentEditId = id;
+        document.getElementById('noteInput').value = text;
+        document.getElementById('saveBtn').innerText = "✏️ Update Note";
+        document.getElementById('form-title').innerText = "Editing Note...";
+    }
+</script>
+
+</body>
+</html>
